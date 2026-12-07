@@ -326,12 +326,13 @@ def load_db_settings() -> DbSettings:
         signature = (settings.database_url, tuple(sorted(overridden)))
         if signature not in _WARNED_MEMORY_DB:
             _WARNED_MEMORY_DB.add(signature)
+            # Log the backend names only — never the URL itself (it is a
+            # connection string and can carry a password).
             log.warning(
-                "DATABASE_URL is an in-memory SQLite (%s), which holds no schema — "
+                "DATABASE_URL is an in-memory SQLite, which holds no schema — "
                 "ignoring %s and reading the file/JSONL stores instead. Point "
                 "DATABASE_URL at a real database (and run `screener db upgrade`) to "
                 "use the DB backends.",
-                settings.database_url,
                 ", ".join(sorted(n.replace("_backend", "_BACKEND").upper() for n in overridden)),
             )
         settings = settings.model_copy(update={n: _FILE_DEFAULT_BACKENDS[n] for n in overridden})
