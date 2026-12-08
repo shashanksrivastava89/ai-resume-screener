@@ -112,8 +112,11 @@ describe("Review stale states", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Re-screen with current rules" }));
     const dialog = await screen.findByRole("dialog", { name: "The ground shifted under these scores" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Re-screen 1 candidate" }));
-    // lands on Candidates — the re-screen is the ordinary screen click there
-    expect(await screen.findByText(/re-screen against the new version|Screen résumés|rules changed/i)).toBeInTheDocument();
+    // lands on Candidates — the re-screen is the ordinary screen click there. Match only
+    // Candidates-tab text: "rules changed" also sits in the Review banner, and react-router
+    // v7 commits navigation in a transition, so that stale match would resolve first and
+    // then detach.
+    expect(await screen.findByText(/re-screen against the new version|Screen résumés/i)).toBeInTheDocument();
     expect(api.callsTo(`/api/roles/${REQ_ID}/screen`).filter((c) => c.method === "POST")).toHaveLength(0);
   });
 
