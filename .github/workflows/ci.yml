@@ -34,7 +34,7 @@ jobs:
       # when web/dist exists, and the shipped container always has it.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
