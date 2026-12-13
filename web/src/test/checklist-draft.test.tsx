@@ -81,7 +81,11 @@ describe("Checklist draft persistence", () => {
   });
 
   it("autosaves edits and clears the draft on publish", async () => {
-    vi.useFakeTimers();
+    // shouldAdvanceTime: Testing Library's async wrapper drains pending work with a
+    // real setTimeout(0) and only auto-advances *Jest* fake timers. Under Vitest's
+    // fully frozen clock that timeout never fires and user-event hangs; letting the
+    // fake clock follow real time keeps the debounce controllable via advanceTimersByTime.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       const api = setup();

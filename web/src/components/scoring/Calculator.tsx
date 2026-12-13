@@ -4,7 +4,7 @@
 // compare marker, the clamp note, and the full arithmetic breakdown whose
 // section headers jump into the editable cards.
 import { useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, JSX } from "react";
 import type { PreviewResponse, ScoringDoc } from "../../types";
 import ScoreChart, { type ScoreParts } from "../ScoreChart";
 import { InfoDot } from "../ui";
