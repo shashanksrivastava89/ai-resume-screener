@@ -390,6 +390,19 @@ class ExtractionConfig(BaseModel):
     local_min_chars_per_page: int = 200
 
 
+class EEOConfig(BaseModel):
+    """Voluntary self-identification data for the adverse-impact monitor (eeo/).
+
+    provider "none" (default) = monitor reports "not configured"; "csv" = a
+    long-format export at ``path``, kept outside the data root. ``selected_bands``
+    defines "selected" for the four-fifths rule: the bands the tool advances."""
+
+    provider: Literal["none", "csv"] = "none"
+    path: str | None = None
+    min_group_size: int = 5  # groups smaller than this get no rate (unstable, re-identifiable)
+    selected_bands: list[str] = ["Strong"]
+
+
 class AppConfig(BaseModel):
     ats: AtsConfig = AtsConfig()
     policy: PolicyConfig = PolicyConfig()
@@ -397,6 +410,7 @@ class AppConfig(BaseModel):
     models: ModelsConfig = ModelsConfig()
     runtime: RuntimeConfig = RuntimeConfig()
     extraction: ExtractionConfig = ExtractionConfig()
+    eeo: EEOConfig = EEOConfig()
     signals_file: str = "signals/registry.yaml"
 
 

@@ -30,4 +30,13 @@ runtime:
   concurrency: 4
   cache_dir: ".cache"
 
+# Voluntary self-identification data for the adverse-impact check
+# (`screener adverse-impact --out <run>`). Held apart from scoring: none = not
+# configured; csv = a candidate_id,category,group export kept OUTSIDE data/.
+eeo:
+  provider: none
+  # path: /secure/eeo/self_id.csv
+  min_group_size: 5
+  selected_bands: [Strong]
+
 signals_file: signals/registry.yaml

@@ -1876,6 +1876,48 @@ def run(
     typer.echo(f"Audit:   {paths['run_meta']} · per-candidate JSON in {paths['candidates_dir']}")
 
 
+@app.command(name="adverse-impact")
+def adverse_impact(
+    out: str = typer.Option(..., "--out", help="A finished run's output folder."),
+    as_json: bool = typer.Option(False, "--json", help="Print the results as JSON."),
+) -> None:
+    """Four-fifths adverse-impact check for one run, using voluntary
+    self-identification data from the separately held EEO source (eeo.* in
+    config.yaml). Prints group-level numbers only; never changes a score."""
+    import json
+
+    from resume_screener.adverse_impact import monitor_run
+    from resume_screener.config import ConfigError, load_app_config
+    from resume_screener.eeo import EEOError, get_eeo_source
+
+    try:
+        cfg = load_app_config()
+        source = get_eeo_source(cfg)
+        run_meta, results = monitor_run(out, source, selected_bands=cfg.eeo.selected_bands,
+                                        min_group_size=cfg.eeo.min_group_size)
+    except (ConfigError, EEOError, FileNotFoundError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1) from exc
+
+    if as_json:
+        typer.echo(json.dumps([r.model_dump() for r in results], indent=2))
+        return
+    typer.echo(f"Adverse-impact check — run {run_meta.get('run_id', '?')} "
+               f"({run_meta.get('jurisdiction', '?')}); selected = "
+               f"{', '.join(cfg.eeo.selected_bands)}")
+    if not results:
+        typer.echo("  This location's policy has no monitoring categories.")
+    for r in results:
+        verdict = {True: "OK", False: "REVIEW", None: "n/a"}[r.passes_four_fifths]
+        typer.echo(f"\n  {r.category}: {verdict}"
+                   + (f"  (impact ratio {r.impact_ratio:.2f})" if r.impact_ratio is not None else ""))
+        for group, rate in r.group_selection_rates.items():
+            ratio = r.group_impact_ratios.get(group)
+            typer.echo(f"    {group:<28} n={r.group_counts.get(group, 0):<5} rate={rate:.2f}"
+                       + (f"  ratio={ratio:.2f}" if ratio is not None else ""))
+        typer.echo(f"    {r.note}")
+
+
 @app.command()
 def ui(
     port: int = typer.Option(8000, "--port", help="Port for the review UI / API."),
