@@ -40,7 +40,7 @@ by definition a leak or an inference — both suspendable.
 from __future__ import annotations
 
 import json
-from typing import Literal, Sequence
+from typing import TYPE_CHECKING, Literal, Sequence
 
 from pydantic import BaseModel
 
@@ -52,6 +52,9 @@ from resume_screener.models import (
     Layer2Result,
 )
 from resume_screener.scoring_model import TopicRule, match_topics
+
+if TYPE_CHECKING:
+    from resume_screener.eeo.base import EEOSource
 
 CRITIC_PROMPT_VERSION = "p10.2"  # part of the cache key; bump when the prompt changes
 
@@ -247,36 +250,127 @@ def apply_critic(
     return surviving, suspended
 
 
-# --- Pool-level monitors: interface stub (production §12) --------------------------------
+# --- Pool-level monitors (production §12) -----------------------------------------------
+
+FOUR_FIFTHS = 0.8
+NOT_CONFIGURED_NOTE = ("Not computed: voluntary self-identification data is not configured "
+                       "(eeo.provider in config.yaml). It is held separately from scoring.")
 
 
 class MonitorResult(BaseModel):
+    """One category's four-fifths check over one pool. Group-level counts only:
+    nothing here can be traced back to a candidate."""
+
     category: str
-    group_selection_rates: dict[str, float] = {}
+    group_selection_rates: dict[str, float] = {}  # groups with >= min_group_size applicants
+    group_counts: dict[str, int] = {}  # applicants per reported group
+    group_impact_ratios: dict[str, float] = {}  # group rate / highest group rate
     impact_ratio: float | None = None  # min group rate / max group rate
     passes_four_fifths: bool | None = None  # None = not computable
+    below_four_fifths: list[str] = []  # groups whose impact ratio is under 0.8
+    small_groups: list[str] = []  # groups too small to report a rate for
+    undisclosed: int = 0  # candidates who did not self-identify for this category
+    pool_size: int = 0
     note: str
 
 
-def four_fifths_monitor(monitoring_categories: list[str]) -> list[MonitorResult]:
-    """Pool-level adverse-impact monitor — INTERFACE STUB.
+def selections_from_bands(rows, selected_bands: Sequence[str] = ("Strong",)) -> dict[str, bool]:
+    """{candidate_id: selected} from (candidate_id, fit_band) pairs.
 
-    TODO(production §12): computing this needs voluntary EEO/self-disclosure
-    data held SEPARATELY from scoring (the pipeline never sees it). Categories
-    come from EffectivePolicy.monitoring_categories — e.g. IN: voluntary gender/
-    disability (never caste); US-NYC: LL144 audit categories. The math is:
-    selection rate per group; impact_ratio = min rate / max rate; the four-
-    fifths rule flags ratios under 0.8.
+    "Selected" means the tool advanced the candidate — the outcome an adverse-
+    impact audit of a screening tool measures (the tool's output, not the
+    recruiter's later decision)."""
+    chosen = set(selected_bands)
+    return {str(cid): band in chosen for cid, band in rows}
 
-    The PoC ships this interface so run_meta and the UI can say "monitoring not
-    configured" HONESTLY, and so the production wiring is a data feed away —
-    not a redesign. EEO data was confirmed optional for the PoC (00-START-HERE).
+
+def _not_computable(category: str, note: str, **counts) -> MonitorResult:
+    return MonitorResult(category=category, note=note, **counts)
+
+
+def four_fifths_monitor(
+    monitoring_categories: list[str],
+    selections: dict[str, bool] | None = None,
+    source: "EEOSource | None" = None,
+    *,
+    min_group_size: int = 5,
+    threshold: float = FOUR_FIFTHS,
+) -> list[MonitorResult]:
+    """Pool-level adverse-impact monitor (the four-fifths rule).
+
+    For each policy monitoring category: selection rate per self-identified group
+    (selected / applicants); impact ratio = group rate / highest group rate; a
+    ratio under 0.8 is flagged. A flag is a prompt for human review, never an
+    automatic change to anyone's score or place in the list.
+
+    Inputs stay apart until here: ``selections`` comes from the scored pool
+    (candidate_id -> advanced?), ``source`` from the EEO port. The join happens
+    in this function only, and only aggregates leave it.
+
+    Honest about what it can't compute: no source / no pool -> "not configured";
+    candidates who did not self-identify are counted, never guessed; groups
+    under ``min_group_size`` are named but get no rate; fewer than two reportable
+    groups, or nobody selected, -> None with a reason.
     """
-    return [
-        MonitorResult(
+    if source is None or not source.configured or selections is None:
+        return [_not_computable(c, NOT_CONFIGURED_NOTE) for c in monitoring_categories]
+
+    from resume_screener.eeo.base import is_undisclosed
+
+    pool = len(selections)
+    results: list[MonitorResult] = []
+    for category in monitoring_categories:
+        answers = source.groups_for(category, selections.keys())
+        applicants: dict[str, int] = {}
+        selected: dict[str, int] = {}
+        undisclosed = 0
+        for cid, was_selected in selections.items():
+            group = answers.get(cid)
+            if is_undisclosed(group):
+                undisclosed += 1
+                continue
+            group = group.strip()
+            applicants[group] = applicants.get(group, 0) + 1
+            selected[group] = selected.get(group, 0) + int(bool(was_selected))
+
+        small = sorted(g for g, n in applicants.items() if n < min_group_size)
+        reportable = {g: n for g, n in applicants.items() if n >= min_group_size}
+        base = {"small_groups": small, "undisclosed": undisclosed, "pool_size": pool,
+                "group_counts": dict(sorted(reportable.items()))}
+        if len(reportable) < 2:
+            results.append(_not_computable(
+                category,
+                f"Not computed: fewer than two groups with at least {min_group_size} "
+                f"self-identified candidates ({undisclosed} of {pool} did not self-identify).",
+                **base))
+            continue
+
+        rates = {g: selected[g] / n for g, n in reportable.items()}
+        top = max(rates.values())
+        if top == 0:
+            results.append(_not_computable(
+                category, "Not computed: nobody in this pool was selected.",
+                group_selection_rates={g: 0.0 for g in sorted(rates)}, **base))
+            continue
+
+        ratios = {g: r / top for g, r in rates.items()}
+        impact = min(ratios.values())
+        below = sorted(g for g, r in ratios.items() if r < threshold)
+        passes = not below
+        note = ("Every group's selection rate is at least four-fifths of the highest."
+                if passes else
+                f"Below four-fifths: {', '.join(below)}. Review how this pool was screened; "
+                "the four-fifths rule is a prompt for review, not a finding of bias.")
+        if small:
+            note += f" Too few to report: {', '.join(small)}."
+        results.append(MonitorResult(
             category=category,
-            note="Not computed in the PoC: needs voluntary self-disclosure data "
-            "held separately from scoring (production §12).",
-        )
-        for category in monitoring_categories
-    ]
+            group_selection_rates={g: round(rates[g], 4) for g in sorted(rates)},
+            group_impact_ratios={g: round(ratios[g], 4) for g in sorted(ratios)},
+            impact_ratio=round(impact, 4),
+            passes_four_fifths=passes,
+            below_four_fifths=below,
+            note=note,
+            **base,
+        ))
+    return results

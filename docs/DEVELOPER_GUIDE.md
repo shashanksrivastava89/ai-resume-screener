@@ -315,7 +315,7 @@ The controls work at every stage, not only at the end:
 
 Not built yet:
 
-- A live four-fifths (adverse impact) monitor. It needs voluntary self-identification data, which was made optional. [Designed, not built]
+- A connected source of voluntary self-identification data. The four-fifths (adverse impact) check itself is built (`screener adverse-impact`, see `docs/13-ADVERSE-IMPACT-MONITOR.md`) and reads the data through the EEO port; only a CSV adapter exists, and no live feed is configured. [Built, not connected]
 - Counterfactual probes as a continuous monitor. [Designed, not built]
 
 Counterfactual and prompt-injection tests on synthetic résumés were run for the InfoSec review. Their results are internal and are not reproduced here.
@@ -394,4 +394,4 @@ The deployment name and prompt versions are in every cache key and in `run_meta.
 The tool refuses to run until a country is mapped to a pack. A new pack inherits the floor and needs counsel review before it goes live. See §5.9.
 
 **What would you build next?**
-The human-panel evaluation set, the four-fifths monitor once self-identification data exists, and the queue-based runner. See §8, §9 and §11.
+The human-panel evaluation set, connecting the four-fifths monitor to the ATS's self-identification data, and the queue-based runner. See §8, §9 and §11.
