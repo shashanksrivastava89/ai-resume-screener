@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from pypdf import PdfReader, PdfWriter
+from pypdf.generic import ArrayObject, DictionaryObject, NameObject, TextStringObject
 
 from resume_screener import pdfsafe
 from tests.test_resume_split import make_pdf
@@ -140,7 +141,18 @@ def test_not_a_pdf_and_unreadable_files_pass_through():
 def test_an_encrypted_file_that_opens_without_a_password_is_cleaned():
     w = PdfWriter()
     w.add_blank_page(100, 100)
-    w.add_js("app.alert(13)")
+    # A document-level script in the catalog's /Names tree: what PdfWriter.add_js
+    # built before pypdf 7 removed it.
+    script = w._add_object(DictionaryObject({
+        NameObject("/Type"): NameObject("/Action"),
+        NameObject("/S"): NameObject("/JavaScript"),
+        NameObject("/JS"): TextStringObject("app.alert(13)"),
+    }))
+    w.root_object[NameObject("/Names")] = DictionaryObject({
+        NameObject("/JavaScript"): DictionaryObject({
+            NameObject("/Names"): ArrayObject([TextStringObject("js"), script]),
+        }),
+    })
     w.encrypt(user_password="", owner_password="owner")
     buf = io.BytesIO()
     w.write(buf)

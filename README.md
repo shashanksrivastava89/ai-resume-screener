@@ -2,7 +2,7 @@
 
 Decision support for recruiters: it reads every résumé against an approved job checklist, scores it with a deterministic core plus a small, capped AI adjustment, quotes the evidence for every point, and leaves every decision to a person.
 
-> **About this repository.** Built for a Fortune-500 life-sciences company and running in production there after security review, penetration testing and change-advisory-board (CAB) approval. This public copy is anonymised: the client's name and branding are replaced with "Acme", and all seed data is synthetic. Internal hostnames, credentials and deployment runbooks are removed. A few tests that depended on unpublished fixtures fail on this copy (see [Tests](#tests)).
+> **About this repository.** Built for a Fortune-500 life-sciences company and running in production there after security review, penetration testing and change-advisory-board (CAB) approval. This public copy is anonymised: the client's name and branding are replaced with "Acme", and all seed data is synthetic. Internal hostnames, credentials and deployment runbooks are removed. Two sign-in page tests need the built frontend and are skipped without it (see [Tests](#tests)).
 
 ## Outcomes in production
 
@@ -143,14 +143,14 @@ With Azure access, `uv run screener check` verifies the environment, `uv run scr
 
 ## Tests
 
-Measured on this public copy on 1 December 2026:
+Measured on this public copy on 13 December 2026:
 
 | Suite | Result |
 |---|---|
-| Python (pytest, offline) | 1,774 passed, 3 failed, 1 skipped |
+| Python (pytest, offline) | 1,777 passed, 1 skipped with `web/dist` built; 1,775 passed, 3 skipped without it |
 | Web (Vitest) | 376 passed across 70 files |
 
-The three Python failures also fail on the original code: one HTTP 404-versus-405 assertion and two security-header checks on the sign-in page. Tests cover Layer 1 replay, cap clamping, policy floor protection, critic suspension, redaction, RBAC and the SSO principal parser, the second-leader rule, PDF sanitising, rate limits and a golden test that pins score output byte for byte across scoring-model refactors.
+The API serves the sign-in page from its SPA catch-all, which it registers only when `web/dist` exists, so the two sign-in page header tests skip until you run `npm run build` in `web/` (CI builds it first). Tests cover Layer 1 replay, cap clamping, policy floor protection, critic suspension, redaction, RBAC and the SSO principal parser, the second-leader rule, PDF sanitising, rate limits and a golden test that pins score output byte for byte across scoring-model refactors.
 
 ## My role
 

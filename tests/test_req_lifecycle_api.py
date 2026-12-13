@@ -328,6 +328,9 @@ def test_locations_feed_carries_countries_and_us_states(client):
 
 
 def test_locations_feed_states_where_data_is_processed_only_when_told(client, monkeypatch):
+    # .env.example sets it, and a local .env copied from it reaches os.environ once
+    # anything loads settings: start from "not told" whatever the shell carries.
+    monkeypatch.delenv("PROCESSING_LOCATIONS", raising=False)
     assert client.get("/api/locations", headers=_as("TASpecialist")
                       ).json()["processing_locations"] is None
     monkeypatch.setenv("PROCESSING_LOCATIONS", "Files and database: Central India")

@@ -298,5 +298,7 @@ def test_api_old_instant_publish_routes_are_gone(client):
     assert client.get("/api/signals", headers=_as("HRHead")).status_code == 404
     assert client.put("/api/signals", headers=_as("HRHead"),
                       json={"rationale": "x"}).status_code in (404, 405)
+    # 405 when web/dist is built (the SPA catch-all answers GET on every path), 404
+    # without it. Either way no route accepts the PUT any more.
     assert client.put("/api/jurisdictions/IN", headers=_as("HRHead"),
-                      json={"rationale": "x"}).status_code == 405
+                      json={"rationale": "x"}).status_code in (404, 405)
