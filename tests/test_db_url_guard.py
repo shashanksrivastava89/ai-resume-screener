@@ -94,6 +94,8 @@ def test_the_notice_is_logged_once_per_config(monkeypatch, caplog):
     notices = [r for r in caplog.records if "in-memory SQLite" in r.getMessage()]
     assert len(notices) == 1
     assert "REQUISITIONS_BACKEND" in notices[0].getMessage()
+    # The connection string itself must never appear in the log.
+    assert "sqlite://" not in notices[0].getMessage()
 
 
 # --- the dashboard the bug took down -------------------------------------------------
