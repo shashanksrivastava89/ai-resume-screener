@@ -24,7 +24,7 @@ COPY web/ ./
 RUN npm run build
 
 # --- Stage 2: the Python app --------------------------------------------------------
-FROM python:3.11-slim
+FROM python:3.15-slim
 # uv pinned to the version that wrote uv.lock, by digest (2026-10-14) — ":latest" made
 # every build depend on whatever was published that morning.
 COPY --from=ghcr.io/astral-sh/uv:0.11.25@sha256:1e3808aa9023d0980e7c15b1fa7c1ac16ff35925780cf5c459858b2d693f01a9 /uv /uvx /bin/
