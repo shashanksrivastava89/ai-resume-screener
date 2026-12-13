@@ -18,6 +18,14 @@ from resume_screener.api import security_headers
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
+# The sign-in page is served by the SPA catch-all, which the API registers only when
+# the frontend is built (app.py, _WEB_DIST). CI builds it before pytest; a plain local
+# `uv run pytest` does not, and "/" is a 404 there.
+needs_built_spa = pytest.mark.skipif(
+    not (REPO_ROOT / "web" / "dist").exists(),
+    reason="needs the built frontend: cd web && npm ci && npm run build",
+)
+
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
@@ -65,6 +73,7 @@ def test_a_revalidated_poll_keeps_them(client):
     _assert_baseline(again.headers)
 
 
+@needs_built_spa
 def test_the_sign_in_page_carries_the_policy_and_no_inline_style(client, monkeypatch):
     monkeypatch.setenv("APP_MODE", "prod")
     r = client.get("/")
@@ -74,6 +83,7 @@ def test_the_sign_in_page_carries_the_policy_and_no_inline_style(client, monkeyp
     _assert_baseline(r.headers)
 
 
+@needs_built_spa
 def test_report_only_switches_the_header_not_the_policy(client, monkeypatch):
     monkeypatch.setenv("APP_MODE", "prod")
     monkeypatch.setenv("CSP_REPORT_ONLY", "1")
