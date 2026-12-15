@@ -14,7 +14,7 @@ dependencies = [
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "fastapi>=0.166.0",
-    "uvicorn[standard]>=0.54.0",
+    "uvicorn[standard]>=0.56.0",
     "mcp>=1.30,<2",  # >=1.30: CVE-2026-59951
     "python-multipart>=0.0.34",
     "sqlalchemy>=2.1.10",
